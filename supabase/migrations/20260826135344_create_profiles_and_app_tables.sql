@@ -7,10 +7,15 @@
 - `conversations`: chat conversation sessions
 - `messages`: individual chat messages within conversations
 - `saved_insights`: saved AI findings
+
+
 2. Security
 - Enable RLS on all tables.
 - Owner-scoped CRUD: each authenticated user can only access their own rows.
 - All owner columns default to auth.uid() so inserts that omit user_id succeed.
+
+
+
 3. Relationships
 - profiles.id → auth.users.id (ON DELETE CASCADE)
 - documents.user_id → auth.users.id (ON DELETE CASCADE)
@@ -19,7 +24,8 @@
 - saved_insights.user_id → auth.users.id (ON DELETE CASCADE)
 */
 
--- Profiles table
+
+--profiles table
 CREATE TABLE IF NOT EXISTS profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email text NOT NULL,
@@ -43,6 +49,8 @@ CREATE POLICY "insert_own_profile" ON profiles FOR INSERT
 DROP POLICY IF EXISTS "update_own_profile" ON profiles;
 CREATE POLICY "update_own_profile" ON profiles FOR UPDATE
   TO authenticated USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+
+  
 
 -- Documents table
 CREATE TABLE IF NOT EXISTS documents (
@@ -107,6 +115,9 @@ DROP POLICY IF EXISTS "delete_own_conversations" ON conversations;
 CREATE POLICY "delete_own_conversations" ON conversations FOR DELETE
   TO authenticated USING (auth.uid() = user_id);
 
+
+
+
 -- Messages table
 CREATE TABLE IF NOT EXISTS messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -139,6 +150,8 @@ CREATE POLICY "delete_own_messages" ON messages FOR DELETE
     EXISTS (SELECT 1 FROM conversations WHERE conversations.id = messages.conversation_id AND conversations.user_id = auth.uid())
   );
 
+
+
 -- Saved insights table
 CREATE TABLE IF NOT EXISTS saved_insights (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -168,6 +181,9 @@ CREATE POLICY "update_own_insights" ON saved_insights FOR UPDATE
 DROP POLICY IF EXISTS "delete_own_insights" ON saved_insights;
 CREATE POLICY "delete_own_insights" ON saved_insights FOR DELETE
   TO authenticated USING (auth.uid() = user_id);
+
+
+  
 
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_documents_user_id ON documents(user_id);
