@@ -36,7 +36,7 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+uvicorn main:app --reload --reload-dir . --reload-exclude '.venv/*' --port 8000
 ```
 
 Set `VITE_PYTHON_API_URL=http://localhost:8000` in `.env` and restart the Vite server. The frontend falls back to its local demo responses when this service is not running.
