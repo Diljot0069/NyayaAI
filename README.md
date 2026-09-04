@@ -40,3 +40,5 @@ uvicorn main:app --reload --port 8000
 ```
 
 Set `VITE_PYTHON_API_URL=http://localhost:8000` in `.env` and restart the Vite server. The frontend falls back to its local demo responses when this service is not running.
+
+To enable real language-model responses, set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` in the backend environment, then restart Uvicorn. The key must stay server-side and must never use a `VITE_` prefix. This uses a pretrained model; it is not model training. For answers grounded in your own legal dataset, add retrieval-augmented generation (RAG) by indexing trusted documents and sending relevant excerpts to the model.

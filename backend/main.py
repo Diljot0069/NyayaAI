@@ -1,14 +1,23 @@
+import json
+import os
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from openai import OpenAI
 from pydantic import BaseModel, Field
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 
+load_dotenv()
+
 app = FastAPI(title="NyayaAI Python API", version="0.1.0")
+openai_api_key = os.getenv("OPENAI_API_KEY", "").strip()
+openai_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+openai_client = OpenAI(api_key=openai_api_key) if openai_api_key else None
 
 app.add_middleware(
     CORSMiddleware,
@@ -116,6 +125,41 @@ def answer_question(request: LegalQuestion) -> LegalResponse:
     )
 
 
+def answer_with_language_model(request: LegalQuestion) -> LegalResponse | None:
+    if openai_client is None:
+        return None
+
+    system_prompt = """You are NyayaAI, a careful legal-information assistant.
+Provide general information, never claim to be a lawyer, and do not invent statutes,
+cases, citations, or current legal facts. Explain uncertainty clearly. Ask for a
+jurisdiction when it materially changes the answer. Return only valid JSON with
+exactly these keys: shortAnswer, explanation, relevantLaw, jurisdiction,
+whatThisMeansForYou, potentialIssues, sources, whenToConsultLawyer,
+disclaimer, needsJurisdiction. sources must be an array of objects with title,
+url (optional), and lastVerified (optional)."""
+    user_prompt = (
+        f"Question: {request.question}\n"
+        f"Jurisdiction: {request.jurisdiction or 'Not specified'}"
+    )
+
+    try:
+        completion = openai_client.chat.completions.create(
+            model=openai_model,
+            temperature=0.2,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        )
+        content = completion.choices[0].message.content
+        if not content:
+            return None
+        return LegalResponse(**json.loads(content))
+    except Exception:
+        return None
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "nyayaai-python"}
@@ -123,4 +167,4 @@ def health() -> dict[str, str]:
 
 @app.post("/api/legal/ask", response_model=LegalResponse)
 def ask_legal_question(request: LegalQuestion) -> LegalResponse:
-    return answer_question(request)
+    return answer_with_language_model(request) or answer_question(request)
