@@ -9,8 +9,27 @@ import type {
 import { DISCLAIMER_TEXT } from '@/types';
 import { DEMO_DOCUMENT } from '@/lib/demo-data';
 
+const pythonApiUrl = (import.meta.env.VITE_PYTHON_API_URL ?? '').trim().replace(/\/$/, '');
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function askPythonApi(question: string, jurisdiction?: string): Promise<LegalAIResponse | null> {
+  if (!pythonApiUrl) return null;
+
+  try {
+    const response = await fetch(`${pythonApiUrl}/api/legal/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, jurisdiction: jurisdiction || '' }),
+    });
+
+    if (!response.ok) return null;
+    return (await response.json()) as LegalAIResponse;
+  } catch {
+    return null;
+  }
 }
 
 const KNOWLEDGE_BASE: {
@@ -272,6 +291,11 @@ export async function askLegalQuestion(
   jurisdiction?: string,
   documentContext?: DocumentAnalysis | null
 ): Promise<LegalAIResponse> {
+  if (!documentContext) {
+    const pythonResponse = await askPythonApi(question, jurisdiction);
+    if (pythonResponse) return pythonResponse;
+  }
+
   await delay(800 + Math.random() * 700);
 
   const detectedJurisdiction = jurisdiction || detectJurisdiction(question) || '';

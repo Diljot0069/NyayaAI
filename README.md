@@ -26,3 +26,17 @@ supabase db push
 ```
 
 The app reads these environment variables in [src/lib/supabase.ts](src/lib/supabase.ts), and the schema is defined in [supabase/migrations/20260826135344_create_profiles_and_app_tables.sql](supabase/migrations/20260826135344_create_profiles_and_app_tables.sql).
+
+## Python analysis backend
+
+The optional Python service uses pandas, NumPy, and scikit-learn to classify legal questions. Create and activate a virtual environment, then install its dependencies:
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
+
+Set `VITE_PYTHON_API_URL=http://localhost:8000` in `.env` and restart the Vite server. The frontend falls back to its local demo responses when this service is not running.
