@@ -48,7 +48,7 @@ export function LoginPage() {
           </Link>
 
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-midnight-500 mb-2">Welcome back</h1>
-          <p className="text-slate-500 mb-8">Log in to your Lexora AI account</p>
+          <p className="text-slate-500 mb-8">Log in to your NyayaAI account</p>
 
           {error && (
             <div className="flex items-start gap-2.5 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 mb-5">

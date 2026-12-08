@@ -34,6 +34,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
+  updatePassword: (password: string) => Promise<{ error: string | null }>;
   updateProfile: (updates: Partial<UserProfile>) => Promise<{ error: string | null }>;
   refreshProfile: () => Promise<void>;
 }
@@ -141,8 +142,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function resetPassword(email: string) {
     if (!supabaseConfigured) return { error: 'Supabase is not configured. Add the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY environment variables.' };
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
     if (error) return { error: error.message };
+    return { error: null };
+  }
+
+  async function updatePassword(password: string) {
+    if (!supabaseConfigured) {
+      return { error: 'Supabase is not configured.' };
+    }
+
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return { error: error.message };
+
     return { error: null };
   }
 
@@ -169,7 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, session, loading, signUp, signIn, signOut, resetPassword, updateProfile, refreshProfile }}
+      value={{ user, profile, session, loading, signUp, signIn, signOut, resetPassword, updatePassword, updateProfile, refreshProfile }}
     >
       {children}
     </AuthContext.Provider>

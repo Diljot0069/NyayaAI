@@ -11,7 +11,7 @@ const STEPS = [
   {
     icon: Brain,
     title: 'Understand',
-    description: 'Lexora analyzes the document, identifies important clauses, flags potential concerns, and explains everything in plain language.',
+    description: 'Nyaya AI analyzes the document, identifies important clauses, flags potential concerns, and explains everything in plain language.',
     color: 'from-lavender-soft to-cyan-accent',
   },
   {

@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/auth-context';
 
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/app' },
-  { icon: MessageSquare, label: 'Ask Legal AI', path: '/app/chat' },
+  { icon: MessageSquare, label: 'Ask Nyaya AI', path: '/app/chat' },
   { icon: FileSearch, label: 'Analyze Document', path: '/app/analyze' },
   { icon: FolderOpen, label: 'My Documents', path: '/app/documents' },
   { icon: Bookmark, label: 'Saved Insights', path: '/app/insights' },

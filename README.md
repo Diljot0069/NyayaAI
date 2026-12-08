@@ -27,18 +27,19 @@ supabase db push
 
 The app reads these environment variables in [src/lib/supabase.ts](src/lib/supabase.ts), and the schema is defined in [supabase/migrations/20260826135344_create_profiles_and_app_tables.sql](supabase/migrations/20260826135344_create_profiles_and_app_tables.sql).
 
-## Python analysis backend
+## Local legal question answers
 
-The optional Python service uses pandas, NumPy, and scikit-learn to classify legal questions. Create and activate a virtual environment, then install its dependencies:
+The Python service uses extractive answers from the supplied Supreme Court judgment corpus. It does not call an LLM, require an API key, or search the internet. Create and activate a virtual environment, install backend dependencies, and build the searchable judgment index:
 
 ```bash
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python judgment_search.py
 uvicorn main:app --reload --reload-dir . --reload-exclude '.venv/*' --port 8000
 ```
 
-Set `VITE_PYTHON_API_URL=http://localhost:8000` in `.env` and restart the Vite server. The frontend falls back to its local demo responses when this service is not running.
+The first index build extracts text from PDFs under `supreme_court_judgments/` and may take a while. Its SQLite index is stored in `backend/data/`, which is ignored by Git. Running the command again skips unchanged PDFs. Scanned PDFs without an embedded text layer are not OCR-processed.
 
-To enable real language-model responses, set `OPENAI_API_KEY` and optionally `OPENAI_MODEL` in the backend environment, then restart Uvicorn. The key must stay server-side and must never use a `VITE_` prefix. This uses a pretrained model; it is not model training. For answers grounded in your own legal dataset, add retrieval-augmented generation (RAG) by indexing trusted documents and sending relevant excerpts to the model.
+Set `VITE_PYTHON_API_URL=http://localhost:8000` in the root `.env` file for the frontend. Answers quote and explain relevant provisions when they appear in the indexed decisions; otherwise the service returns source excerpts or says the collection did not contain an answer.

@@ -21,3 +21,31 @@ dist-ssr
 *.sln
 *.sw?
 .env
+/backend/data/
+
+# Python environment and cache
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local databases and legal datasets
+backend/data/
+supreme_court_judgments/
+*.sqlite
+*.sqlite3
+*.db
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Temporary backups
+*.backup
+*.backup-*
+*.bak
+
+# Build and dependencies
+node_modules/
+dist/

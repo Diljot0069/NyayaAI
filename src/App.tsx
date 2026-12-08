@@ -4,6 +4,7 @@ import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { SignupPage } from '@/pages/auth/SignupPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { AppLayout } from '@/components/app/AppLayout';
 import { DashboardPage } from '@/pages/app/DashboardPage';
 import { ChatPage } from '@/pages/app/ChatPage';
@@ -42,6 +43,7 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
         path="/app"
         element={
@@ -52,6 +54,7 @@ function AppRoutes() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="chat" element={<ChatPage />} />
+        <Route path="chat/:conversationId" element={<ChatPage />} />
         <Route path="analyze" element={<AnalyzeDocumentPage />} />
         <Route path="analysis/:id" element={<DocumentAnalysisPage />} />
         <Route path="documents" element={<MyDocumentsPage />} />

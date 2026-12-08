@@ -15,6 +15,8 @@ export interface LegalSource {
   title: string;
   url?: string;
   lastVerified?: string;
+  excerpt?: string;
+  year?: string;
 }
 
 export interface Clause {
@@ -166,4 +168,4 @@ export const SEVERITY_CONFIG: Record<Severity, { label: string; bg: string; text
 };
 
 export const DISCLAIMER_TEXT =
-  'Lexora AI provides general legal information and document analysis for informational purposes. It does not provide legal representation or establish an attorney-client relationship. Laws vary by jurisdiction and may change over time. For decisions involving significant legal rights, obligations, money, or risk, consult a qualified legal professional.';
+  'Nyaya AI provides general legal information and document analysis for informational purposes. It does not provide legal representation or establish an attorney-client relationship. Laws vary by jurisdiction and may change over time. For decisions involving significant legal rights, obligations, money, or risk, consult a qualified legal professional.';

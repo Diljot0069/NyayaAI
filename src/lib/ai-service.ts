@@ -1,43 +1,101 @@
+
 import type {
   LegalAIResponse,
   Clause,
   DocumentAnalysis,
   LegalSource,
-  Country,
   ChatMessage,
 } from '@/types';
-import { DISCLAIMER_TEXT } from '@/types';
-import { DEMO_DOCUMENT } from '@/lib/demo-data';
 
-const pythonApiUrl = (import.meta.env.VITE_PYTHON_API_URL ?? '').trim().replace(/\/$/, '');
+import { DISCLAIMER_TEXT } from '@/types';
+
+const pythonApiUrl = (
+  import.meta.env.VITE_PYTHON_API_URL ?? ''
+).trim().replace(/\/$/, '');
+
+// --------------------------------------------------
+// TYPES
+// --------------------------------------------------
+
+export interface AnalyzedDocumentResult {
+  document: {
+    id: string;
+    name: string;
+    type: string;
+    category: string;
+    jurisdiction: string;
+    uploadDate: string;
+    lastAnalyzed: string;
+    attentionLevel: 'low' | 'moderate' | 'high';
+    fileSize: string;
+    pageCount: number;
+    analysis: DocumentAnalysis;
+  };
+  pages: string[][];
+}
+
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function askPythonApi(question: string, jurisdiction?: string): Promise<LegalAIResponse | null> {
-  if (!pythonApiUrl) return null;
+// --------------------------------------------------
+// PYTHON LEGAL API
+// --------------------------------------------------
 
-  try {
-    const response = await fetch(`${pythonApiUrl}/api/legal/ask`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, jurisdiction: jurisdiction || '' }),
-    });
-
-    if (!response.ok) return null;
-    return (await response.json()) as LegalAIResponse;
-  } catch {
-    return null;
+async function askPythonApi(
+  question: string,
+  jurisdiction?: string
+): Promise<LegalAIResponse> {
+  if (!pythonApiUrl) {
+    throw new Error('The legal AI API URL is not configured.');
   }
+
+  const response = await fetch(`${pythonApiUrl}/api/legal/ask`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      question,
+      jurisdiction: jurisdiction || '',
+    }),
+  });
+
+  if (!response.ok) {
+    const errorBody = (await response.json().catch(() => null)) as
+      | { detail?: unknown }
+      | null;
+
+    const message =
+      typeof errorBody?.detail === 'string'
+        ? errorBody.detail
+        : 'The legal AI API could not generate an answer.';
+
+    throw new Error(message);
+  }
+
+  return (await response.json()) as LegalAIResponse;
 }
+
+// --------------------------------------------------
+// EXISTING KNOWLEDGE BASE
+// --------------------------------------------------
 
 const KNOWLEDGE_BASE: {
   keywords: string[];
   response: (jurisdiction: string) => LegalAIResponse;
 }[] = [
   {
-    keywords: ['section 420', 'ipc 420', 'indian penal code 420', 'cheating'],
+    keywords: [
+      'section 420',
+      'ipc 420',
+      'indian penal code 420',
+      'cheating',
+    ],
     response: (jurisdiction) => ({
       shortAnswer:
         'Section 420 of the Indian Penal Code deals with cheating and dishonestly inducing delivery of property. It punishes a person who cheats another and thereby induces the deceived person to deliver any property or consent to retain it.',
@@ -51,7 +109,11 @@ const KNOWLEDGE_BASE: {
       potentialIssues:
         'The distinction between civil fraud and criminal cheating under Section 420 can be subtle. Mere breach of contract does not automatically constitute cheating — there must be evidence of fraudulent or dishonest intention at the time of the transaction. The burden of proof is on the prosecution.',
       sources: [
-        { title: 'Indian Penal Code, 1860, Section 420', url: 'https://www.indiacode.nic.in/', lastVerified: '2026-08-01' },
+        {
+          title: 'Indian Penal Code, 1860, Section 420',
+          url: 'https://www.indiacode.nic.in/',
+          lastVerified: '2026-08-01',
+        },
       ],
       whenToConsultLawyer:
         'If you are considering filing a criminal complaint for cheating, or if someone has accused you under Section 420, consult a criminal defense lawyer immediately. The consequences include potential imprisonment and a criminal record.',
@@ -59,7 +121,12 @@ const KNOWLEDGE_BASE: {
     }),
   },
   {
-    keywords: ['article 21', 'constitution of india', 'right to life', 'personal liberty'],
+    keywords: [
+      'article 21',
+      'constitution of india',
+      'right to life',
+      'personal liberty',
+    ],
     response: (jurisdiction) => ({
       shortAnswer:
         'Article 21 of the Constitution of India guarantees that no person shall be deprived of their life or personal liberty except according to the procedure established by law. It is one of the most fundamental and expansively interpreted rights in Indian constitutional law.',
@@ -73,8 +140,14 @@ const KNOWLEDGE_BASE: {
       potentialIssues:
         'Article 21 protections apply primarily against state action, not private parties. The scope of what constitutes "life" and "personal liberty" is continuously evolving through judicial interpretation. Procedural due process requirements can be complex in practice.',
       sources: [
-        { title: 'Constitution of India, Article 21', url: 'https://www.constitutionofindia.net/', lastVerified: '2026-08-01' },
-        { title: 'K.S. Puttaswamy v. Union of India, (2017) 10 SCC 1' },
+        {
+          title: 'Constitution of India, Article 21',
+          url: 'https://www.constitutionofindia.net/',
+          lastVerified: '2026-08-01',
+        },
+        {
+          title: 'K.S. Puttaswamy v. Union of India, (2017) 10 SCC 1',
+        },
       ],
       whenToConsultLawyer:
         'If you believe the state has violated your right to life, liberty, privacy, or dignity, consult a constitutional law or human rights lawyer. These cases often involve writ petitions and require specialized legal expertise.',
@@ -82,7 +155,12 @@ const KNOWLEDGE_BASE: {
     }),
   },
   {
-    keywords: ['gdpr', 'personal data', 'general data protection', 'data protection regulation'],
+    keywords: [
+      'gdpr',
+      'personal data',
+      'general data protection',
+      'data protection regulation',
+    ],
     response: (jurisdiction) => ({
       shortAnswer:
         'The GDPR (General Data Protection Regulation) is a comprehensive data protection law enacted by the European Union that governs how personal data of individuals in the EU is collected, processed, and stored. It grants individuals significant rights over their personal data.',
@@ -96,8 +174,15 @@ const KNOWLEDGE_BASE: {
       potentialIssues:
         'The GDPR has extraterritorial reach — it applies to any organization processing EU residents data, even if based outside the EU. Determining what constitutes "personal data" versus anonymous data can be complex. Consent management and records of processing activities require ongoing effort.',
       sources: [
-        { title: 'GDPR — Regulation (EU) 2016/679', url: 'https://gdpr-info.eu/', lastVerified: '2026-08-01' },
-        { title: 'European Data Protection Board (EDPB) Guidelines', url: 'https://edpb.europa.eu/' },
+        {
+          title: 'GDPR — Regulation (EU) 2016/679',
+          url: 'https://gdpr-info.eu/',
+          lastVerified: '2026-08-01',
+        },
+        {
+          title: 'European Data Protection Board (EDPB) Guidelines',
+          url: 'https://edpb.europa.eu/',
+        },
       ],
       whenToConsultLawyer:
         'If your business processes personal data of EU residents, consult a data protection lawyer to ensure compliance. If your data protection rights have been violated, consult a privacy law attorney.',
@@ -113,10 +198,9 @@ const KNOWLEDGE_BASE: {
         'Most jurisdictions provide tenants with fundamental protections: (1) the right to live in a habitable property with basic amenities, (2) protection against eviction without proper notice and legal process, (3) regulation of security deposit amounts and refund timelines, (4) restrictions on arbitrary or excessive rent increases, and (5) the right to privacy against unreasonable landlord entry. The exact rules, notice periods, and remedies differ between jurisdictions.',
       relevantLaw: getTenantLawByJurisdiction(jurisdiction),
       jurisdiction: jurisdiction || 'Not specified',
-      whatThisMeansForYou:
-        jurisdiction
-          ? `Under ${jurisdiction} law, you have specific protections as a tenant. Understanding these rights can help you negotiate better lease terms and protect yourself against unfair practices.`
-          : 'Your rights as a tenant depend on where you live. Different states and countries have very different rules regarding deposits, eviction, and rent increases.',
+      whatThisMeansForYou: jurisdiction
+        ? `Under ${jurisdiction} law, you have specific protections as a tenant. Understanding these rights can help you negotiate better lease terms and protect yourself against unfair practices.`
+        : 'Your rights as a tenant depend on where you live. Different states and countries have very different rules regarding deposits, eviction, and rent increases.',
       potentialIssues:
         'Tenant protection laws often have exceptions for different types of tenancies (residential vs. commercial, short-term vs. long-term). Some laws are outdated and may not reflect current market practices. Enforcement mechanisms vary in effectiveness.',
       sources: getTenantSources(jurisdiction),
@@ -141,7 +225,10 @@ const KNOWLEDGE_BASE: {
       potentialIssues:
         'Broad indemnification clauses can expose you to unlimited liability. Some jurisdictions limit or prohibit certain types of indemnification (e.g., indemnifying against your own negligence). Insurance coverage may not align with indemnification obligations.',
       sources: [
-        { title: 'Indian Contract Act, 1872, Sections 124-125 (for India)', lastVerified: '2026-08-01' },
+        {
+          title: 'Indian Contract Act, 1872, Sections 124-125 (for India)',
+          lastVerified: '2026-08-01',
+        },
       ],
       whenToConsultLawyer:
         'If a contract contains an indemnification clause that you are asked to sign, have a lawyer review the scope and limits. Indemnification can create significant financial exposure.',
@@ -149,7 +236,11 @@ const KNOWLEDGE_BASE: {
     }),
   },
   {
-    keywords: ['civil and criminal', 'civil vs criminal', 'difference between civil and criminal'],
+    keywords: [
+      'civil and criminal',
+      'civil vs criminal',
+      'difference between civil and criminal',
+    ],
     response: (jurisdiction) => ({
       shortAnswer:
         'Civil law deals with disputes between individuals or organizations about rights, obligations, and remedies (e.g., contracts, property, family matters). Criminal law deals with offenses against the state or society, where the government prosecutes conduct deemed harmful (e.g., theft, assault, fraud).',
@@ -163,8 +254,13 @@ const KNOWLEDGE_BASE: {
       potentialIssues:
         'Civil and criminal cases proceed independently — winning one does not determine the other. Statutes of limitations differ. Criminal cases require higher proof standards, making them harder to win but carrying more severe consequences.',
       sources: [
-        { title: 'Indian Penal Code, 1860 (for India)', url: 'https://www.indiacode.nic.in/' },
-        { title: 'Code of Civil Procedure, 1908 (for India)' },
+        {
+          title: 'Indian Penal Code, 1860 (for India)',
+          url: 'https://www.indiacode.nic.in/',
+        },
+        {
+          title: 'Code of Civil Procedure, 1908 (for India)',
+        },
       ],
       whenToConsultLawyer:
         'If you are considering legal action, a lawyer can help determine whether your situation involves civil, criminal, or both types of claims. If you are facing charges or a lawsuit, consult a lawyer immediately.',
@@ -180,10 +276,9 @@ const KNOWLEDGE_BASE: {
         'Rent increase rules vary: (1) During a fixed-term lease, rent typically cannot be increased unless the lease explicitly allows it. (2) For month-to-month tenancies, most jurisdictions require advance notice (typically 30-90 days). (3) Some jurisdictions have rent control laws that cap increases. (4) Some jurisdictions require rent increases to be "reasonable" or within statutory limits.',
       relevantLaw: getRentIncreaseLaw(jurisdiction),
       jurisdiction: jurisdiction || 'Not specified',
-      whatThisMeansForYou:
-        jurisdiction
-          ? `In ${jurisdiction}, check your lease for rent escalation clauses and the applicable rent control law. If no clause allows an increase during the fixed term, the landlord generally cannot raise rent until the term ends.`
-          : 'The rules on rent increases depend entirely on your jurisdiction and lease terms. Some places have rent control, others allow market-rate increases with notice.',
+      whatThisMeansForYou: jurisdiction
+        ? `In ${jurisdiction}, check your lease for rent escalation clauses and the applicable rent control law. If no clause allows an increase during the fixed term, the landlord generally cannot raise rent until the term ends.`
+        : 'The rules on rent increases depend entirely on your jurisdiction and lease terms. Some places have rent control, others allow market-rate increases with notice.',
       potentialIssues:
         'Rent control laws vary widely and may not apply to all properties. Some newer buildings or certain types of tenancies may be exempt. Unregulated increases can still be challenged if they are retaliatory or discriminatory.',
       sources: getRentIncreaseSources(jurisdiction),
@@ -195,6 +290,10 @@ const KNOWLEDGE_BASE: {
   },
 ];
 
+// --------------------------------------------------
+// JURISDICTION HELPERS
+// --------------------------------------------------
+
 function getTenantLawByJurisdiction(jurisdiction: string): string {
   const laws: Record<string, string> = {
     India:
@@ -203,22 +302,52 @@ function getTenantLawByJurisdiction(jurisdiction: string): string {
       'State landlord-tenant statutes (vary by state); implied warranty of habitability; federal Fair Housing Act.',
     'United Kingdom':
       'Housing Act 1988; Landlord and Tenant Act 1985; Tenant Fees Act 2019; Homes (Fitness for Human Habitation) Act 2018.',
-    Canada: 'Provincial Residential Tenancies Acts (e.g., Ontario Residential Tenancies Act, 2006).',
-    Australia: 'State-specific residential tenancy acts (e.g., Residential Tenancies Act 1997 in Victoria).',
+    Canada:
+      'Provincial Residential Tenancies Acts (e.g., Ontario Residential Tenancies Act, 2006).',
+    Australia:
+      'State-specific residential tenancy acts (e.g., Residential Tenancies Act 1997 in Victoria).',
   };
-  return laws[jurisdiction] || 'Tenant protection laws vary by jurisdiction. Consult local housing authority for applicable laws.';
+
+  return (
+    laws[jurisdiction] ||
+    'Tenant protection laws vary by jurisdiction. Consult local housing authority for applicable laws.'
+  );
 }
 
 function getTenantSources(jurisdiction: string): LegalSource[] {
   const sources: Record<string, LegalSource[]> = {
     India: [
-      { title: 'The Transfer of Property Act, 1882', url: 'https://www.indiacode.nic.in/', lastVerified: '2026-08-01' },
-      { title: 'Model Tenancy Act, 2021' },
+      {
+        title: 'The Transfer of Property Act, 1882',
+        url: 'https://www.indiacode.nic.in/',
+        lastVerified: '2026-08-01',
+      },
+      {
+        title: 'Model Tenancy Act, 2021',
+      },
     ],
-    'United States': [{ title: 'U.S. Department of Housing and Urban Development (HUD)', url: 'https://www.hud.gov/' }],
-    'United Kingdom': [{ title: 'Housing Act 1988', url: 'https://www.legislation.gov.uk/' }],
+    'United States': [
+      {
+        title: 'U.S. Department of Housing and Urban Development (HUD)',
+        url: 'https://www.hud.gov/',
+      },
+    ],
+    'United Kingdom': [
+      {
+        title: 'Housing Act 1988',
+        url: 'https://www.legislation.gov.uk/',
+      },
+    ],
   };
-  return sources[jurisdiction] || [{ title: 'Local housing authority — consult your jurisdiction statutes' }];
+
+  return (
+    sources[jurisdiction] || [
+      {
+        title:
+          'Local housing authority — consult your jurisdiction statutes',
+      },
+    ]
+  );
 }
 
 function getRentIncreaseLaw(jurisdiction: string): string {
@@ -230,110 +359,81 @@ function getRentIncreaseLaw(jurisdiction: string): string {
     'United Kingdom':
       'For assured shorthold tenancies, rent can only be increased during a fixed term if the tenancy agreement allows it. For periodic tenancies, Section 13 Housing Act 1988 requires at least one month notice.',
   };
-  return laws[jurisdiction] || 'Rent increase regulations vary by jurisdiction. Check your local tenancy law.';
+
+  return (
+    laws[jurisdiction] ||
+    'Rent increase regulations vary by jurisdiction. Check your local tenancy law.'
+  );
 }
 
 function getRentIncreaseSources(jurisdiction: string): LegalSource[] {
   const sources: Record<string, LegalSource[]> = {
-    India: [{ title: 'Model Tenancy Act, 2021 (India)' }],
-    'United States': [{ title: 'State-specific landlord-tenant statutes' }],
-    'United Kingdom': [{ title: 'Housing Act 1988, Section 13', url: 'https://www.legislation.gov.uk/' }],
+    India: [
+      {
+        title: 'Model Tenancy Act, 2021 (India)',
+      },
+    ],
+    'United States': [
+      {
+        title: 'State-specific landlord-tenant statutes',
+      },
+    ],
+    'United Kingdom': [
+      {
+        title: 'Housing Act 1988, Section 13',
+        url: 'https://www.legislation.gov.uk/',
+      },
+    ],
   };
-  return sources[jurisdiction] || [{ title: 'Local tenancy law reference' }];
+
+  return (
+    sources[jurisdiction] || [
+      {
+        title: 'Local tenancy law reference',
+      },
+    ]
+  );
 }
 
-const JURISDICTION_KEYWORDS: Record<Country, string[]> = {
-  India: ['india', 'indian', 'ipc', 'indian penal code', 'constitution of india', 'article 21', 'section 420', 'bharatiya', 'nyci', 'rbi', 'supreme court of india'],
-  'United States': ['united states', 'us ', 'usa', 'american', 'california', 'new york', 'texas', 'federal', 'us code', 'usc', 'supreme court of the united states'],
-  'United Kingdom': ['united kingdom', 'uk ', 'british', 'england', 'wales', 'scotland', 'parliament', 'westminster'],
-  Canada: ['canada', 'canadian', 'ontario', 'quebec', 'british columbia', 'toronto'],
-  Australia: ['australia', 'australian', 'nsw', 'victoria', 'queensland', 'sydney', 'melbourne'],
-  Germany: ['germany', 'german', 'bgb', 'deutschland'],
-  France: ['france', 'french', 'code civil', 'paris'],
-  Singapore: ['singapore', 'singaporean'],
-  UAE: ['uae', 'dubai', 'abu dhabi', 'united arab emirates'],
-  Other: [],
-};
+// --------------------------------------------------
+// KNOWLEDGE BASE MATCHING
+// --------------------------------------------------
 
-function detectJurisdiction(question: string): string | null {
+export function findMatch(
+  question: string
+): {
+  keywords: string[];
+  response: (jurisdiction: string) => LegalAIResponse;
+} | null {
   const lower = question.toLowerCase();
-  for (const [country, keywords] of Object.entries(JURISDICTION_KEYWORDS)) {
-    if (keywords.some((kw) => lower.includes(kw))) {
-      return country;
-    }
-  }
-  return null;
-}
 
-function findMatch(question: string): { keywords: string[]; response: (jurisdiction: string) => LegalAIResponse } | null {
-  const lower = question.toLowerCase();
   for (const entry of KNOWLEDGE_BASE) {
     if (entry.keywords.some((kw) => lower.includes(kw))) {
       return entry;
     }
   }
+
   return null;
 }
 
-const JURISDICTION_DEPENDENT_KEYWORDS = [
-  'tenant rights', 'rent increase', 'landlord', 'eviction', 'rent control',
-  'security deposit', 'notice period', 'rent', 'lease', 'employment law',
-  'minimum wage', 'family law', 'divorce', 'property law', 'tax',
-];
-
-function isJurisdictionDependent(question: string): boolean {
-  const lower = question.toLowerCase();
-  return JURISDICTION_DEPENDENT_KEYWORDS.some((kw) => lower.includes(kw));
-}
+// --------------------------------------------------
+// LEGAL QUESTION ANSWERING
+// --------------------------------------------------
 
 export async function askLegalQuestion(
   question: string,
   jurisdiction?: string,
   documentContext?: DocumentAnalysis | null
 ): Promise<LegalAIResponse> {
-  if (!documentContext) {
-    const pythonResponse = await askPythonApi(question, jurisdiction);
-    if (pythonResponse) return pythonResponse;
-  }
-
-  await delay(800 + Math.random() * 700);
-
-  const detectedJurisdiction = jurisdiction || detectJurisdiction(question) || '';
-  const match = findMatch(question);
-
-  if (match) {
-    const response = match.response(detectedJurisdiction);
-    if (response.needsJurisdiction && !detectedJurisdiction) {
-      return response;
-    }
-    return response;
-  }
-
   if (documentContext) {
-    return generateDocumentBasedResponse(question, documentContext, detectedJurisdiction);
+    return generateDocumentBasedResponse(
+      question,
+      documentContext,
+      jurisdiction || ''
+    );
   }
 
-  if (isJurisdictionDependent(question) && !detectedJurisdiction) {
-    return {
-      shortAnswer:
-        'This question depends on the jurisdiction you are asking about. The answer can differ significantly between India, England & Wales, and individual U.S. states.',
-      explanation:
-        'Your question involves a legal topic where the rules vary by country, state, or region. To give you a reliable answer, I need to know which jurisdiction you are asking about.',
-      relevantLaw: 'The applicable law depends on the jurisdiction you specify.',
-      jurisdiction: 'Not specified',
-      whatThisMeansForYou:
-        'Please select a jurisdiction (country and optionally state/province) so I can provide accurate, jurisdiction-specific information. The answer may be very different depending on where you are.',
-      potentialIssues:
-        'Providing a general answer without jurisdiction context could be misleading, as laws on this topic can vary dramatically across regions.',
-      sources: [],
-      whenToConsultLawyer:
-        'Since this is a jurisdiction-dependent question, consulting a lawyer in your specific jurisdiction is recommended for reliable guidance.',
-      disclaimer: DISCLAIMER_TEXT,
-      needsJurisdiction: true,
-    };
-  }
-
-  return generateGeneralResponse(question, detectedJurisdiction);
+  return askPythonApi(question, jurisdiction);
 }
 
 function generateDocumentBasedResponse(
@@ -342,15 +442,32 @@ function generateDocumentBasedResponse(
   jurisdiction: string
 ): LegalAIResponse {
   const lower = question.toLowerCase();
+
   const relevantClauses = docAnalysis.clauses.filter((c) => {
-    const clauseText = (c.title + ' ' + c.category + ' ' + c.originalText).toLowerCase();
-    return lower.split(' ').some((word) => word.length > 3 && clauseText.includes(word));
+    const clauseText = (
+      c.title +
+      ' ' +
+      c.category +
+      ' ' +
+      c.originalText
+    ).toLowerCase();
+
+    return lower
+      .split(' ')
+      .some((word) => word.length > 3 && clauseText.includes(word));
   });
 
   const clause = relevantClauses[0] || docAnalysis.clauses[0];
 
-  if (lower.includes('terminate') || lower.includes('cancel') || lower.includes('end')) {
-    const terminationClause = docAnalysis.clauses.find((c) => c.category === 'Termination');
+  if (
+    lower.includes('terminate') ||
+    lower.includes('cancel') ||
+    lower.includes('end')
+  ) {
+    const terminationClause = docAnalysis.clauses.find(
+      (c) => c.category === 'Termination'
+    );
+
     if (terminationClause) {
       return {
         shortAnswer: `According to your document, ${terminationClause.explanation.toLowerCase()}`,
@@ -387,56 +504,108 @@ function generateDocumentBasedResponse(
   };
 }
 
-function generateGeneralResponse(question: string, jurisdiction: string): LegalAIResponse {
-  return {
-    shortAnswer:
-      'I can provide general legal information on this topic, though I do not have enough verified specific information to give you a detailed jurisdiction-specific answer.',
-    explanation: `Your question about "${question}" involves legal concepts that I can explain at a general level. However, the specific rules, sections, and procedures depend on the applicable jurisdiction and may have changed recently. Here is what I can explain based on general legal principles.`,
-    relevantLaw: 'The specific applicable law depends on your jurisdiction. Please specify a country for more targeted information.',
-    jurisdiction: jurisdiction || 'Not specified',
-    whatThisMeansForYou:
-      'The legal principles relevant to your question generally involve statutory law, case law, and regulatory frameworks that vary by jurisdiction. For a reliable answer, I recommend specifying your jurisdiction or consulting a legal professional.',
-    potentialIssues:
-      'I do not have enough verified information to give you a reliable jurisdiction-specific answer. Legal information can change, and without knowing your jurisdiction, any specific answer could be inaccurate.',
-    sources: [],
-    whenToConsultLawyer:
-      'For matters involving significant rights, obligations, or risks, consult a qualified legal professional in your jurisdiction who can provide advice tailored to your specific situation.',
-    disclaimer: DISCLAIMER_TEXT,
-    needsJurisdiction: !jurisdiction,
-  };
-}
+// --------------------------------------------------
+// REAL PDF DOCUMENT ANALYSIS
+// --------------------------------------------------
 
 export async function analyzeDocument(
-  fileName: string,
+  file: File,
   onProgress?: (stage: string, progress: number) => void
-): Promise<DocumentAnalysis> {
-  const stages = [
-    { name: 'Reading document', duration: 600 },
-    { name: 'Understanding structure', duration: 700 },
-    { name: 'Identifying important clauses', duration: 800 },
-    { name: 'Checking potential concerns', duration: 700 },
-    { name: 'Preparing your explanation', duration: 600 },
-  ];
-
-  let progress = 0;
-  for (const stage of stages) {
-    if (onProgress) onProgress(stage.name, progress);
-    await delay(stage.duration);
-    progress += 20;
+): Promise<AnalyzedDocumentResult> {
+  if (!pythonApiUrl) {
+    throw new Error(
+      'Python API URL is not configured. Check VITE_PYTHON_API_URL.'
+    );
   }
-  if (onProgress) onProgress('Complete', 100);
 
-  return JSON.parse(JSON.stringify(DEMO_DOCUMENT.analysis!));
+  if (!file.name.toLowerCase().endsWith('.pdf')) {
+    throw new Error('Only PDF documents are currently supported.');
+  }
+
+  if (file.size === 0) {
+    throw new Error('The selected PDF file is empty.');
+  }
+
+  const formData = new FormData();
+
+  formData.append('file', file);
+  formData.append('jurisdiction', 'India');
+
+  onProgress?.('Reading document', 5);
+
+  let response: Response;
+
+  try {
+    response = await fetch(
+      `${pythonApiUrl}/api/documents/analyze`,
+      {
+        method: 'POST',
+        body: formData,
+      }
+    );
+  } catch {
+    throw new Error(
+      'Could not connect to the NyayaAI Python backend. Make sure the backend is running.'
+    );
+  }
+
+  if (!response.ok) {
+    const errorBody = (await response.json().catch(() => null)) as
+      | { detail?: unknown }
+      | null;
+
+    const message =
+      typeof errorBody?.detail === 'string'
+        ? errorBody.detail
+        : `Document analysis failed. Server returned ${response.status}.`;
+
+    throw new Error(message);
+  }
+
+  onProgress?.('Understanding structure', 30);
+
+  const result = (await response.json()) as AnalyzedDocumentResult;
+
+  if (
+    !result ||
+    !result.document ||
+    !result.document.id ||
+    !result.document.analysis ||
+    !Array.isArray(result.pages)
+  ) {
+    throw new Error(
+      'The backend returned an incomplete document analysis.'
+    );
+  }
+
+  onProgress?.('Identifying important clauses', 65);
+  onProgress?.('Checking potential concerns', 85);
+  onProgress?.('Preparing your explanation', 100);
+
+  return result;
 }
+
+// --------------------------------------------------
+// CLAUSE EXPLANATION
+// --------------------------------------------------
 
 export async function explainClause(
   clause: Clause,
   jurisdiction?: string
-): Promise<{ explanation: string; whoItAffects: string; obligation: string; concern: string; legalContext: string; questionsForLawyer: string[] }> {
+): Promise<{
+  explanation: string;
+  whoItAffects: string;
+  obligation: string;
+  concern: string;
+  legalContext: string;
+  questionsForLawyer: string[];
+}> {
   await delay(600);
+
   return {
     explanation: clause.explanation,
-    whoItAffects: 'This clause affects you as the party signing the document. The obligations it creates bind you for the duration of the agreement.',
+    whoItAffects:
+      'This clause affects you as the party signing the document. The obligations it creates bind you for the duration of the agreement.',
     obligation: `The clause creates an obligation related to ${clause.category.toLowerCase()}. Specifically, it requires you to comply with the terms described above.`,
     concern: clause.whyItMatters,
     legalContext: `The enforceability and interpretation of this clause may depend on the applicable law in ${jurisdiction || 'your jurisdiction'}. Some clauses may be unenforceable or modified by consumer protection or tenancy laws.`,
@@ -447,20 +616,44 @@ export async function explainClause(
   };
 }
 
-export function formatAIResponseAsText(response: LegalAIResponse): string {
+// --------------------------------------------------
+// FORMAT AI RESPONSE
+// --------------------------------------------------
+
+export function formatAIResponseAsText(
+  response: LegalAIResponse
+): string {
   const sections: string[] = [];
+
   sections.push(`**Short Answer**\n${response.shortAnswer}`);
   sections.push(`**Explanation**\n${response.explanation}`);
-  if (response.relevantLaw) sections.push(`**Relevant Law**\n${response.relevantLaw}`);
-  sections.push(`**Jurisdiction**\n${response.jurisdiction}`);
-  sections.push(`**What This Means For You**\n${response.whatThisMeansForYou}`);
-  if (response.potentialIssues) sections.push(`**Potential Issues**\n${response.potentialIssues}`);
-  if (response.sources.length > 0) {
-    sections.push(`**Sources**\n${response.sources.map((s) => `- ${s.title}${s.lastVerified ? ` (Last verified: ${s.lastVerified})` : ''}`).join('\n')}`);
+
+  if (response.relevantLaw) {
+    sections.push(`**Relevant Law**\n${response.relevantLaw}`);
   }
-  if (response.whenToConsultLawyer) sections.push(`**When To Consult A Lawyer**\n${response.whenToConsultLawyer}`);
+
+  sections.push(`**Jurisdiction**\n${response.jurisdiction}`);
+  sections.push(
+    `**What This Means For You**\n${response.whatThisMeansForYou}`
+  );
+
+  if (response.potentialIssues) {
+    sections.push(`**Potential Issues**\n${response.potentialIssues}`);
+  }
+
+  if (response.whenToConsultLawyer) {
+    sections.push(
+      `**When To Consult A Lawyer**\n${response.whenToConsultLawyer}`
+    );
+  }
+
+  // Sources are rendered separately using SourceList.
   return sections.join('\n\n');
 }
+
+// --------------------------------------------------
+// CREATE CHAT MESSAGE
+// --------------------------------------------------
 
 export function createChatMessageFromResponse(
   response: LegalAIResponse,
@@ -473,7 +666,7 @@ export function createChatMessageFromResponse(
     content: formatAIResponseAsText(response),
     timestamp: new Date().toISOString(),
     documentId,
-    jurisdiction: response.jurisdiction,
+    jurisdiction: response.jurisdiction || jurisdiction,
     sources: response.sources,
     disclaimer: response.disclaimer,
   };
