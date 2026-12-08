@@ -49,3 +49,6 @@ supreme_court_judgments/
 # Build and dependencies
 node_modules/
 dist/
+
+# Bolt configuration
+.bolt/
